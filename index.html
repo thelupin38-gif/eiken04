@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>英検4級 模擬試験</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ホーム画面 -->
+  <section id="screen-home" class="screen active">
+    <div class="home-hero">
+      <div class="badge">EIKEN Grade 4</div>
+      <h1>英検4級<br>模擬試験</h1>
+      <p class="sub">本番そっくり形式・筆記35問+リスニング30問</p>
+    </div>
+    <div class="home-info">
+      <div class="info-row"><span>筆記</span><span>大問1〜4・35問</span></div>
+      <div class="info-row"><span>リスニング</span><span>第1部〜第3部・30問</span></div>
+      <div class="info-row"><span>残り未出題セット</span><span id="remain-info">−</span></div>
+    </div>
+    <button id="btn-start" class="btn-primary big">模擬試験を始める</button>
+    <div id="history-box" class="history-box"></div>
+    <button id="btn-reset" class="btn-text">出題履歴・成績をリセット</button>
+    <p class="note">※問題は形式・難易度を英検4級に合わせたオリジナル問題です。リスニングは音声合成で再生されます(🔊ボタン)。</p>
+  </section>
+
+  <!-- セクション表紙 -->
+  <section id="screen-section" class="screen">
+    <div class="section-cover">
+      <div class="section-label" id="sec-label"></div>
+      <h2 id="sec-title"></h2>
+      <p id="sec-desc" class="sec-desc"></p>
+      <button id="btn-sec-start" class="btn-primary big">開始する</button>
+    </div>
+  </section>
+
+  <!-- 問題画面 -->
+  <section id="screen-question" class="screen">
+    <header class="q-header">
+      <div class="q-progress-text" id="q-progress-text"></div>
+      <div class="q-timer" id="q-timer">00:00</div>
+    </header>
+    <div class="q-progress-bar"><div id="q-progress-fill"></div></div>
+    <main class="q-body" id="q-body"></main>
+    <footer class="q-footer">
+      <button id="btn-prev" class="btn-nav">← 前へ</button>
+      <button id="btn-next" class="btn-nav primary">次へ →</button>
+    </footer>
+  </section>
+
+  <!-- 結果画面 -->
+  <section id="screen-result" class="screen">
+    <div class="result-wrap" id="result-wrap"></div>
+  </section>
+
+  <!-- 見直し画面 -->
+  <section id="screen-review" class="screen">
+    <header class="q-header">
+      <button id="btn-review-back" class="btn-text">← 結果に戻る</button>
+    </header>
+    <main class="review-body" id="review-body"></main>
+  </section>
+
+</div>
+<script src="data_r1.js"></script>
+<script src="data_r2.js"></script>
+<script src="data_l1.js"></script>
+<script src="data_l2.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
