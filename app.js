@@ -333,7 +333,7 @@ const App = {
       : `<div class="listen-scene">🎧</div>`;
     box.innerHTML = scene;
     const btn = document.createElement("button");
-    btn.className = "btn-speaker";
+    btn.className = "btn-primary inline";
     btn.innerHTML = "🔊 音声を再生";
     btn.onclick = () => TTS.playSeq(buildSeq(item), btn);
     box.appendChild(btn);
@@ -495,7 +495,7 @@ const App = {
 
       if (item.type === "l1" || item.type === "l2" || item.type === "l3") {
         const sp = document.createElement("button");
-        sp.className = "rv-speaker";
+        sp.className = "btn-outline inline sm";
         sp.textContent = "🔊 音声をもう一度聞く";
         sp.onclick = () => TTS.playSeq(buildSeq(item), sp);
         div.insertBefore(sp, div.querySelector(".rv-answer"));
