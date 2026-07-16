@@ -99,8 +99,17 @@ function buildSeq(item) {
 }
 
 /* ===================== 出題管理(重複なし) ===================== */
+const P4_POOL = [];
+[DATA_PART4A, DATA_PART4B, DATA_PART4C].forEach(set =>
+  set.forEach(passage => passage.questions.forEach((q, qi) =>
+    P4_POOL.push({ id: `${passage.id}-q${qi + 1}`, passage, data: q, qNoInSet: qi + 1 })
+  ))
+);
+
 function getUsed() {
-  return loadJSON(KEY_USED, { p1: [], p2: [], p3: [], p4a: [], p4b: [], p4c: [], l1: [], l2: [], l3: [] });
+  const used = loadJSON(KEY_USED, {});
+  ["p1", "p2", "p3", "p4a", "p4b", "p4c", "p4m", "l1", "l2", "l3"].forEach(k => { if (!used[k]) used[k] = []; });
+  return used;
 }
 
 function pickN(pool, usedIds, n) {
@@ -123,7 +132,7 @@ function remainingSets() {
 
 /* ===================== 試験の組み立て ===================== */
 // item: { type, data, passage(共有), qIndexInPassage }
-function buildExam() {
+function buildExam(mode) {
   const used = getUsed();
   let resetHappened = false;
   const take = (pool, key, n) => {
@@ -133,31 +142,48 @@ function buildExam() {
     return picked;
   };
 
-  const p1 = take(DATA_PART1, "p1", 15).map(d => ({ type: "p1", data: d }));
-  const p2 = take(DATA_PART2, "p2", 5).map(d => ({ type: "p2", data: d }));
-  const p3 = take(DATA_PART3, "p3", 5).map(d => ({ type: "p3", data: d }));
+  let sections;
 
-  const p4 = [];
-  [[DATA_PART4A, "p4a"], [DATA_PART4B, "p4b"], [DATA_PART4C, "p4c"]].forEach(([pool, key]) => {
-    const set = take(pool, key, 1)[0];
-    set.questions.forEach((q, qi) => p4.push({ type: "p4", data: q, passage: set, qNoInSet: qi + 1 }));
-  });
+  if (mode === "mini") {
+    const items = [
+      ...take(DATA_PART1, "p1", 2).map(d => ({ type: "p1", data: d })),
+      ...take(DATA_PART2, "p2", 1).map(d => ({ type: "p2", data: d })),
+      ...take(DATA_PART3, "p3", 1).map(d => ({ type: "p3", data: d })),
+      ...take(P4_POOL, "p4m", 1).map(x => ({ type: "p4", data: x.data, passage: x.passage, qNoInSet: x.qNoInSet })),
+      ...take(DATA_LISTEN1, "l1", 2).map(d => ({ type: "l1", data: d })),
+      ...take(DATA_LISTEN2, "l2", 2).map(d => ({ type: "l2", data: d })),
+      ...take(DATA_LISTEN3, "l3", 1).map(d => ({ type: "l3", data: d }))
+    ];
+    sections = [
+      { key: "mini", label: "ミニテスト", title: "10問チャレンジ", desc: "筆記5問・リスニング5問を、本番と同じ形式でバランスよく出題します。\n所要時間の目安:5分前後。\n\n結果は正答率に応じた実力診断でお知らせします。", items }
+    ];
+  } else {
+    const p1 = take(DATA_PART1, "p1", 15).map(d => ({ type: "p1", data: d }));
+    const p2 = take(DATA_PART2, "p2", 5).map(d => ({ type: "p2", data: d }));
+    const p3 = take(DATA_PART3, "p3", 5).map(d => ({ type: "p3", data: d }));
 
-  const l1 = take(DATA_LISTEN1, "l1", 10).map(d => ({ type: "l1", data: d }));
-  const l2 = take(DATA_LISTEN2, "l2", 10).map(d => ({ type: "l2", data: d }));
-  const l3 = take(DATA_LISTEN3, "l3", 10).map(d => ({ type: "l3", data: d }));
+    const p4 = [];
+    [[DATA_PART4A, "p4a"], [DATA_PART4B, "p4b"], [DATA_PART4C, "p4c"]].forEach(([pool, key]) => {
+      const set = take(pool, key, 1)[0];
+      set.questions.forEach((q, qi) => p4.push({ type: "p4", data: q, passage: set, qNoInSet: qi + 1 }));
+    });
+
+    const l1 = take(DATA_LISTEN1, "l1", 10).map(d => ({ type: "l1", data: d }));
+    const l2 = take(DATA_LISTEN2, "l2", 10).map(d => ({ type: "l2", data: d }));
+    const l3 = take(DATA_LISTEN3, "l3", 10).map(d => ({ type: "l3", data: d }));
+
+    sections = [
+      { key: "p1", label: "筆記 大問1", title: "短文の語句 空所補充", desc: "次の(15問の)文の(　)に入れるのに最も適切なものを 1〜4 の中から一つ選びなさい。", items: p1 },
+      { key: "p2", label: "筆記 大問2", title: "会話文の 空所補充", desc: "次の会話文の(　)に入れるのに最も適切なものを 1〜4 の中から一つ選びなさい。", items: p2 },
+      { key: "p3", label: "筆記 大問3", title: "日本文付き短文の 語句整序", desc: "日本文の意味を表すように①〜⑤を並べかえ、2番目と4番目にくるものの最も適切な組合せを 1〜4 の中から一つ選びなさい。\n※文のはじめにくる語も小文字になっています。", items: p3 },
+      { key: "p4", label: "筆記 大問4", title: "長文の内容 一致選択", desc: "掲示・Eメール・長文を読み、質問に対する答えとして最も適切なものを 1〜4 の中から一つ選びなさい。", items: p4 },
+      { key: "l1", label: "リスニング 第1部", title: "会話の応答文 選択", desc: "🔊ボタンで会話と応答の選択肢(1〜3)を聞き、最も適切な応答を選びなさい。\n※選択肢は音声のみで、画面には表示されません。\n※本番では英文は2回読まれます。何度でも再生できます。", items: l1 },
+      { key: "l2", label: "リスニング 第2部", title: "会話の内容 一致選択", desc: "🔊ボタンで会話と質問を聞き、その答えとして最も適切なものを 1〜4 の中から一つ選びなさい。\n※本番では英文は2回読まれます。何度でも再生できます。", items: l2 },
+      { key: "l3", label: "リスニング 第3部", title: "文の内容 一致選択", desc: "🔊ボタンで英文と質問を聞き、その答えとして最も適切なものを 1〜4 の中から一つ選びなさい。\n※本番では英文は2回読まれます。何度でも再生できます。", items: l3 }
+    ];
+  }
 
   saveJSON(KEY_USED, used);
-
-  const sections = [
-    { key: "p1", label: "筆記 大問1", title: "短文の語句 空所補充", desc: "次の(15問の)文の(　)に入れるのに最も適切なものを 1〜4 の中から一つ選びなさい。", items: p1 },
-    { key: "p2", label: "筆記 大問2", title: "会話文の 空所補充", desc: "次の会話文の(　)に入れるのに最も適切なものを 1〜4 の中から一つ選びなさい。", items: p2 },
-    { key: "p3", label: "筆記 大問3", title: "日本文付き短文の 語句整序", desc: "日本文の意味を表すように①〜⑤を並べかえ、2番目と4番目にくるものの最も適切な組合せを 1〜4 の中から一つ選びなさい。\n※文のはじめにくる語も小文字になっています。", items: p3 },
-    { key: "p4", label: "筆記 大問4", title: "長文の内容 一致選択", desc: "掲示・Eメール・長文を読み、質問に対する答えとして最も適切なものを 1〜4 の中から一つ選びなさい。", items: p4 },
-    { key: "l1", label: "リスニング 第1部", title: "会話の応答文 選択", desc: "🔊ボタンで会話と応答の選択肢(1〜3)を聞き、最も適切な応答を選びなさい。\n※選択肢は音声のみで、画面には表示されません。\n※本番では英文は2回読まれます。何度でも再生できます。", items: l1 },
-    { key: "l2", label: "リスニング 第2部", title: "会話の内容 一致選択", desc: "🔊ボタンで会話と質問を聞き、その答えとして最も適切なものを 1〜4 の中から一つ選びなさい。\n※本番では英文は2回読まれます。何度でも再生できます。", items: l2 },
-    { key: "l3", label: "リスニング 第3部", title: "文の内容 一致選択", desc: "🔊ボタンで英文と質問を聞き、その答えとして最も適切なものを 1〜4 の中から一つ選びなさい。\n※本番では英文は2回読まれます。何度でも再生できます。", items: l3 }
-  ];
   return { sections, resetHappened };
 }
 
@@ -166,6 +192,7 @@ const App = {
   exam: null,          // sections
   flat: [],            // 全問題(フラット) {secIdx, idxInSec, item}
   answers: [],         // 選択インデックス(null=未回答)
+  mode: "full",         // "full" | "mini"
   cur: 0,
   startTime: 0,
   timerId: null,
@@ -185,7 +212,7 @@ const App = {
     const box = $("history-box");
     if (hist.length) {
       box.innerHTML = "<h3>これまでの成績</h3>" + hist.slice(-5).reverse().map(h =>
-        `<div class="history-item"><span>${h.date}</span><span class="score">${h.score} / ${h.total}(${h.pct}%)</span></div>`
+        `<div class="history-item"><span><span class="mode-tag ${h.mode === "mini" ? "mini" : ""}">${h.mode === "mini" ? "ミニ" : "フル"}</span>${h.date}</span><span class="score">${h.score} / ${h.total}(${h.pct}%)</span></div>`
       ).join("");
     } else {
       box.innerHTML = "";
@@ -194,9 +221,10 @@ const App = {
   },
 
   /* ---------- 試験開始 ---------- */
-  startExam() {
-    const { sections, resetHappened } = buildExam();
+  startExam(mode) {
+    const { sections, resetHappened } = buildExam(mode);
     this.exam = sections;
+    this.mode = mode;
     this.flat = [];
     sections.forEach((sec, si) => sec.items.forEach((item, qi) => this.flat.push({ secIdx: si, idxInSec: qi, item })));
     this.answers = new Array(this.flat.length).fill(null);
@@ -355,6 +383,13 @@ const App = {
   /* ---------- 採点・結果 ---------- */
   correctIndex(item) { return item.type === "p4" ? item.data.answer : item.data.answer; },
 
+  miniTier(pct) {
+    if (pct >= 90) return { emoji: "🌟", label: "素晴らしい正答率です!", comment: "本番の英検4級でも十分合格圏に入る実力です。フル模擬試験にもぜひ挑戦してみましょう。" };
+    if (pct >= 70) return { emoji: "😊", label: "良い調子です!", comment: "合格ラインの目安(正答率62%前後)を超えています。この調子でフル模擬試験も試してみましょう。" };
+    if (pct >= 50) return { emoji: "🙂", label: "もう一息です", comment: "基礎はできています。間違えた問題の解説を読んで復習すれば、合格ラインが見えてきます。" };
+    return { emoji: "📚", label: "これから伸びしろあり", comment: "まずは解説を読んで、基礎的な単語や表現から復習してみましょう。" };
+  },
+
   finish() {
     TTS.stop();
     clearInterval(this.timerId);
@@ -366,29 +401,43 @@ const App = {
     const total = this.flat.length;
     const score = secResults.reduce((s, r) => s + r.correct, 0);
     const pct = Math.round((score / total) * 100);
-    const pass = pct >= 62;
 
     const elapsed = Math.floor((Date.now() - this.startTime) / 1000);
     const timeStr = `${Math.floor(elapsed / 60)}分${elapsed % 60}秒`;
 
     const hist = loadJSON(KEY_HISTORY, []);
     const d = new Date();
-    hist.push({ date: `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`, score, total, pct });
+    hist.push({ date: `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`, score, total, pct, mode: this.mode });
     saveJSON(KEY_HISTORY, hist);
 
     const wrap = $("result-wrap");
-    wrap.innerHTML = `
-      <div class="result-hero">
-        <div class="r-judge ${pass ? "pass" : "fail"}">${pass ? "🎉 合格圏です!" : "💪 もう少し!"}</div>
-        <div class="score-circle"><span class="big-num">${score}</span><span class="denom">/ ${total} 問正解(${pct}%)</span></div>
-        <div class="result-note">所要時間 ${timeStr} ・ 合格の目安は正答率62%前後です</div>
-      </div>
-      <div class="sec-scores">
-        ${this.exam.map((sec, i) => `<div class="sec-score-row"><span>${sec.label} ${sec.title}</span><span class="val">${secResults[i].correct} / ${secResults[i].total}</span></div>`).join("")}
-      </div>
-      <button id="btn-review" class="btn-primary big">答え合わせ・解説を見る</button>
-      <button id="btn-home" class="btn-text">ホームに戻る</button>
-    `;
+    if (this.mode === "mini") {
+      const tier = this.miniTier(pct);
+      wrap.innerHTML = `
+        <div class="result-hero">
+          <div class="r-judge mini">${tier.emoji} ${tier.label}</div>
+          <div class="score-circle"><span class="big-num">${score}</span><span class="denom">/ ${total} 問正解(${pct}%)</span></div>
+          <div class="result-note">所要時間 ${timeStr} ・ ミニテスト(10問)の実力診断です</div>
+        </div>
+        <div class="mini-comment">${tier.comment}</div>
+        <button id="btn-review" class="btn-primary big">答え合わせ・解説を見る</button>
+        <button id="btn-home" class="btn-text">ホームに戻る</button>
+      `;
+    } else {
+      const pass = pct >= 62;
+      wrap.innerHTML = `
+        <div class="result-hero">
+          <div class="r-judge ${pass ? "pass" : "fail"}">${pass ? "🎉 合格圏です!" : "💪 もう少し!"}</div>
+          <div class="score-circle"><span class="big-num">${score}</span><span class="denom">/ ${total} 問正解(${pct}%)</span></div>
+          <div class="result-note">所要時間 ${timeStr} ・ 合格の目安は正答率62%前後です</div>
+        </div>
+        <div class="sec-scores">
+          ${this.exam.map((sec, i) => `<div class="sec-score-row"><span>${sec.label} ${sec.title}</span><span class="val">${secResults[i].correct} / ${secResults[i].total}</span></div>`).join("")}
+        </div>
+        <button id="btn-review" class="btn-primary big">答え合わせ・解説を見る</button>
+        <button id="btn-home" class="btn-text">ホームに戻る</button>
+      `;
+    }
     $("btn-review").onclick = () => this.renderReview();
     $("btn-home").onclick = () => this.renderHome();
     this.show("screen-result");
@@ -460,7 +509,8 @@ const App = {
 /* ===================== 初期化 ===================== */
 document.addEventListener("DOMContentLoaded", () => {
   TTS.init();
-  $("btn-start").onclick = () => App.startExam();
+  $("btn-start-full").onclick = () => App.startExam("full");
+  $("btn-start-mini").onclick = () => App.startExam("mini");
   $("btn-prev").onclick = () => App.prev();
   $("btn-next").onclick = () => App.next();
   $("btn-review-back").onclick = () => App.show("screen-result");

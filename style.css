@@ -52,6 +52,19 @@ body {
 .info-row span:first-child { color: var(--gray); }
 .info-row span:last-child { font-weight: 600; }
 
+/* ---------- モード選択 ---------- */
+.mode-select { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; }
+.mode-card {
+  display: block; width: 100%; text-align: left; cursor: pointer; font-family: inherit;
+  background: var(--card); border: 2px solid var(--blue); border-radius: var(--radius);
+  padding: 16px 18px;
+}
+.mode-card:active { background: var(--blue-pale); }
+.mode-card-title { font-size: 1.05rem; font-weight: 800; color: var(--blue); }
+.mode-card-sub { font-size: 0.78rem; color: var(--gray); margin-top: 4px; }
+.mode-card.mini { border-color: var(--green); }
+.mode-card.mini .mode-card-title { color: var(--green); }
+
 .history-box { margin: 20px 0 8px; }
 .history-box h3 { font-size: 0.85rem; color: var(--gray); margin-bottom: 8px; }
 .history-item {
@@ -60,6 +73,11 @@ body {
   margin-bottom: 6px; font-size: 0.85rem; box-shadow: 0 1px 2px rgba(0,0,0,0.05);
 }
 .history-item .score { font-weight: 700; color: var(--blue); }
+.mode-tag {
+  display: inline-block; font-size: 0.68rem; font-weight: 700; color: var(--blue);
+  background: var(--blue-pale); border-radius: 5px; padding: 2px 6px; margin-right: 8px;
+}
+.mode-tag.mini { color: var(--green); background: #e3f9ef; }
 
 .note { font-size: 0.72rem; color: var(--gray); margin-top: 16px; }
 
@@ -185,6 +203,11 @@ body {
 .result-hero .r-judge { font-size: 1.6rem; font-weight: 800; margin-bottom: 4px; }
 .result-hero .r-judge.pass { color: var(--green); }
 .result-hero .r-judge.fail { color: var(--red); }
+.result-hero .r-judge.mini { color: var(--blue); }
+.mini-comment {
+  background: var(--card); border-radius: var(--radius); padding: 14px 16px;
+  font-size: 0.88rem; color: var(--ink); margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+}
 .score-circle {
   width: 150px; height: 150px; border-radius: 50%; margin: 14px auto;
   display: flex; flex-direction: column; align-items: center; justify-content: center;

@@ -22,7 +22,16 @@
       <div class="info-row"><span>リスニング</span><span>第1部〜第3部・30問</span></div>
       <div class="info-row"><span>残り未出題セット</span><span id="remain-info">−</span></div>
     </div>
-    <button id="btn-start" class="btn-primary big">模擬試験を始める</button>
+    <div class="mode-select">
+      <button id="btn-start-full" class="mode-card">
+        <div class="mode-card-title">フル模擬試験</div>
+        <div class="mode-card-sub">65問・本番と同じ構成(目安35〜40分)</div>
+      </button>
+      <button id="btn-start-mini" class="mode-card mini">
+        <div class="mode-card-title">ミニテスト</div>
+        <div class="mode-card-sub">10問・正答率で実力チェック(目安5分)</div>
+      </button>
+    </div>
     <div id="history-box" class="history-box"></div>
     <button id="btn-reset" class="btn-text">出題履歴・成績をリセット</button>
     <p class="note">※問題は形式・難易度を英検4級に合わせたオリジナル問題です。リスニングは音声合成で再生されます(🔊ボタン)。</p>
