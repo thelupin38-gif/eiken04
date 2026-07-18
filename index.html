@@ -22,6 +22,16 @@
       <div class="info-row"><span>リスニング</span><span>第1部〜第3部・30問</span></div>
       <div class="info-row"><span>残り未出題セット</span><span id="remain-info">−</span></div>
     </div>
+    <div id="resume-banner" class="resume-banner" style="display:none">
+      <div class="resume-text">
+        <strong>中断中のテストがあります</strong>
+        <span id="resume-detail"></span>
+      </div>
+      <div class="resume-actions">
+        <button id="btn-resume" class="btn-primary">続きから再開する</button>
+        <button id="btn-resume-discard" class="btn-text">破棄して新しく始める</button>
+      </div>
+    </div>
     <div class="mode-select">
       <button id="btn-start-full" class="btn-primary big mode-card">
         <div class="mode-card-title">フル模擬試験</div>
@@ -50,8 +60,11 @@
   <!-- 問題画面 -->
   <section id="screen-question" class="screen">
     <header class="q-header">
-      <div class="q-progress-text" id="q-progress-text"></div>
-      <div class="q-timer" id="q-timer">00:00</div>
+      <div class="q-header-info">
+        <div class="q-progress-text" id="q-progress-text"></div>
+        <div class="q-timer" id="q-timer">00:00</div>
+      </div>
+      <button id="btn-suspend" class="btn-outline sm inline">中断</button>
     </header>
     <div class="q-progress-bar"><div id="q-progress-fill"></div></div>
     <main class="q-body" id="q-body"></main>

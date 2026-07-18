@@ -4,6 +4,7 @@
 const CIRC = ["①", "②", "③", "④", "⑤"];
 const KEY_USED = "eiken4_used_v1";
 const KEY_HISTORY = "eiken4_history_v1";
+const KEY_PROGRESS = "eiken4_inprogress_v1";
 
 const $ = (id) => document.getElementById(id);
 
@@ -206,6 +207,7 @@ const App = {
   /* ---------- ホーム ---------- */
   renderHome() {
     TTS.stop();
+    clearInterval(this.timerId);
     const remain = remainingSets();
     $("remain-info").textContent = remain > 0 ? `あと${remain}回分` : "一巡済み(自動で再出題)";
     const hist = loadJSON(KEY_HISTORY, []);
@@ -217,11 +219,71 @@ const App = {
     } else {
       box.innerHTML = "";
     }
+
+    const progress = loadJSON(KEY_PROGRESS, null);
+    const banner = $("resume-banner");
+    if (progress) {
+      const modeLabel = progress.mode === "mini" ? "ミニテスト" : "フル模擬試験";
+      const total = progress.exam.reduce((s, sec) => s + sec.items.length, 0);
+      $("resume-detail").textContent = `${modeLabel}・${progress.cur + 1} / ${total} 問目まで進行中`;
+      banner.style.display = "";
+    } else {
+      banner.style.display = "none";
+    }
+
     this.show("screen-home");
+  },
+
+  /* ---------- 進行状況の保存・再開 ---------- */
+  persist() {
+    if (!this.exam) return;
+    saveJSON(KEY_PROGRESS, {
+      mode: this.mode,
+      exam: this.exam,
+      answers: this.answers,
+      cur: this.cur,
+      elapsedMs: Date.now() - this.startTime
+    });
+  },
+
+  clearProgress() {
+    localStorage.removeItem(KEY_PROGRESS);
+  },
+
+  resumeExam() {
+    const p = loadJSON(KEY_PROGRESS, null);
+    if (!p) return;
+    this.exam = p.exam;
+    this.mode = p.mode;
+    this.flat = [];
+    this.exam.forEach((sec, si) => sec.items.forEach((item, qi) => this.flat.push({ secIdx: si, idxInSec: qi, item })));
+    this.answers = p.answers;
+    this.cur = Math.min(p.cur, this.flat.length - 1);
+    this.startTime = Date.now() - p.elapsedMs;
+    clearInterval(this.timerId);
+    this.timerId = setInterval(() => this.tickTimer(), 1000);
+    this.show("screen-question");
+    this.renderQuestion();
+  },
+
+  discardProgress() {
+    if (!confirm("中断中のテストを破棄しますか?")) return;
+    this.clearProgress();
+    this.renderHome();
+  },
+
+  suspend() {
+    if (!confirm("テストを中断してホームに戻りますか?続きから再開できます。")) return;
+    this.persist();
+    TTS.stop();
+    clearInterval(this.timerId);
+    this.renderHome();
   },
 
   /* ---------- 試験開始 ---------- */
   startExam(mode) {
+    if (loadJSON(KEY_PROGRESS, null) && !confirm("中断中のテストがあります。破棄して新しく始めますか?")) return;
+    this.clearProgress();
     const { sections, resetHappened } = buildExam(mode);
     this.exam = sections;
     this.mode = mode;
@@ -233,6 +295,7 @@ const App = {
     clearInterval(this.timerId);
     this.timerId = setInterval(() => this.tickTimer(), 1000);
     if (resetHappened) alert("問題プールを一巡したため、出題履歴をリセットして再出題します。");
+    this.persist();
     this.showSectionCover(0);
   },
 
@@ -287,6 +350,7 @@ const App = {
       btn.onclick = () => {
         this.answers[this.cur] = i;
         wrap.querySelectorAll(".choice").forEach((b, bi) => b.classList.toggle("selected", bi === i));
+        this.persist();
       };
       wrap.appendChild(btn);
     });
@@ -369,6 +433,7 @@ const App = {
     const nextIdx = this.cur + 1;
     const crossing = this.flat[nextIdx].secIdx !== this.flat[this.cur].secIdx;
     this.cur = nextIdx;
+    this.persist();
     if (crossing) this.showSectionCover(this.flat[nextIdx].secIdx);
     else this.renderQuestion();
   },
@@ -376,6 +441,7 @@ const App = {
   prev() {
     if (this.cur === 0) return;
     this.cur--;
+    this.persist();
     this.show("screen-question");
     this.renderQuestion();
   },
@@ -393,6 +459,7 @@ const App = {
   finish() {
     TTS.stop();
     clearInterval(this.timerId);
+    this.clearProgress();
     const secResults = this.exam.map(() => ({ correct: 0, total: 0 }));
     this.flat.forEach((f, i) => {
       secResults[f.secIdx].total++;
@@ -511,6 +578,9 @@ document.addEventListener("DOMContentLoaded", () => {
   TTS.init();
   $("btn-start-full").onclick = () => App.startExam("full");
   $("btn-start-mini").onclick = () => App.startExam("mini");
+  $("btn-resume").onclick = () => App.resumeExam();
+  $("btn-resume-discard").onclick = () => App.discardProgress();
+  $("btn-suspend").onclick = () => App.suspend();
   $("btn-prev").onclick = () => App.prev();
   $("btn-next").onclick = () => App.next();
   $("btn-review-back").onclick = () => App.show("screen-result");
@@ -518,6 +588,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (confirm("出題履歴と成績をすべてリセットしますか?")) {
       localStorage.removeItem(KEY_USED);
       localStorage.removeItem(KEY_HISTORY);
+      localStorage.removeItem(KEY_PROGRESS);
       App.renderHome();
     }
   };
