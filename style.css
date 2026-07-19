@@ -170,14 +170,31 @@ body {
 .q-stem .dialog-line { margin-bottom: 4px; }
 .q-stem .speaker-name { font-weight: 700; color: var(--gray); font-size: 0.9rem; }
 
-.q-ja { font-size: 0.95rem; margin-bottom: 10px; font-weight: 600; }
-.word-tiles { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
-.word-tile {
-  background: var(--blue-pale); border-radius: 8px; padding: 6px 10px;
-  font-size: 0.95rem; font-weight: 600;
+.q-ja { font-size: 0.95rem; margin-bottom: 4px; font-weight: 600; }
+
+/* 語句整序: ドラッグ/タップで並べかえるタイル */
+.dnd-hint { font-size: 0.78rem; color: var(--gray); margin-bottom: 12px; }
+.dnd-tiles {
+  display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;
+  background: var(--card); border-radius: var(--radius); padding: 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
 }
-.word-tile .circ { color: var(--blue); margin-right: 2px; }
-.sentence-frame { margin-top: 10px; font-size: 1rem; color: var(--gray); }
+.dnd-tile {
+  display: flex; align-items: center; gap: 4px; user-select: none; touch-action: none;
+  background: var(--blue-pale); border: 2px solid transparent; border-radius: 10px;
+  padding: 10px 14px; font-size: 1rem; font-weight: 700; color: var(--ink);
+  cursor: grab; transition: border-color 0.1s, box-shadow 0.1s, background 0.1s;
+}
+.dnd-tile .circ { color: var(--blue); margin-right: 2px; font-weight: 700; }
+.dnd-tile.picked { border-color: var(--blue); background: #d6e3fb; }
+.dnd-tile.dragging {
+  cursor: grabbing; box-shadow: 0 6px 16px rgba(0,0,0,0.18); z-index: 10; position: relative;
+}
+.dnd-tile.drop-target { border-color: var(--green); background: #d9f5e8; }
+.sentence-frame-live {
+  font-size: 1rem; color: var(--ink); background: var(--bg); border-radius: 10px;
+  padding: 12px 14px; margin-bottom: 14px; line-height: 1.7;
+}
 
 .passage {
   background: var(--card); border-radius: var(--radius); padding: 16px;

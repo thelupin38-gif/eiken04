@@ -369,12 +369,101 @@ const App = {
     const d = item.data;
     const stem = document.createElement("div");
     stem.className = "q-stem";
-    const tiles = d.pieces.map((p, i) => `<span class="word-tile"><span class="circ">${CIRC[i]}</span>${p}</span>`).join("");
-    const frame = `${d.lead ? d.lead + " " : ""}<u>　1　</u> <u>　2　</u> <u>　3　</u> <u>　4　</u> <u>　5　</u> ${d.tail}`;
-    stem.innerHTML = `<div class="q-ja">${d.ja}</div><div class="word-tiles">${tiles}</div><div class="sentence-frame">${frame}</div>`;
+    stem.innerHTML = `<div class="q-ja">${d.ja}</div>`;
     body.appendChild(stem);
-    const combosTxt = d.combos.map(c => `${CIRC[c[0]]} − ${CIRC[c[1]]}(2番目 − 4番目)`);
-    this.choiceButtons(body, combosTxt);
+
+    const hint = document.createElement("div");
+    hint.className = "dnd-hint";
+    hint.textContent = "タイルをドラッグ、またはタップして2つ選ぶと入れ替えられます。正しい語順に並べかえよう。";
+    body.appendChild(hint);
+
+    const wrap = document.createElement("div");
+    wrap.className = "dnd-tiles";
+    body.appendChild(wrap);
+
+    const frame = document.createElement("div");
+    frame.className = "sentence-frame-live";
+    body.appendChild(frame);
+
+    // currentOrder[スロット位置] = pieces配列のインデックス。既存の回答があれば復元、なければ与えられた順(①②③④⑤)。
+    const saved = this.answers[this.cur];
+    let currentOrder = Array.isArray(saved) ? [...saved] : [0, 1, 2, 3, 4];
+    let tapSelected = null;
+    let dragging = null;
+    let justDragged = false;
+
+    const renderTiles = () => {
+      wrap.innerHTML = "";
+      currentOrder.forEach((pieceIdx, slotIdx) => {
+        const tile = document.createElement("div");
+        tile.className = "dnd-tile" + (tapSelected === slotIdx ? " picked" : "");
+        tile.dataset.slot = slotIdx;
+        tile.innerHTML = `<span class="circ">${CIRC[pieceIdx]}</span>${d.pieces[pieceIdx]}`;
+        wrap.appendChild(tile);
+        attachHandlers(tile, slotIdx);
+      });
+      frame.textContent = `${d.lead ? d.lead + " " : ""}` +
+        currentOrder.map(pieceIdx => d.pieces[pieceIdx]).join(" ") + ` ${d.tail}`;
+    };
+
+    const swap = (i, j) => {
+      tapSelected = null;
+      if (i === j) { renderTiles(); return; }
+      [currentOrder[i], currentOrder[j]] = [currentOrder[j], currentOrder[i]];
+      this.answers[this.cur] = [...currentOrder];
+      this.persist();
+      renderTiles();
+    };
+
+    const attachHandlers = (tile, slotIdx) => {
+      tile.addEventListener("click", () => {
+        if (justDragged) { justDragged = false; return; }
+        if (tapSelected === null) { tapSelected = slotIdx; renderTiles(); }
+        else swap(tapSelected, slotIdx);
+      });
+
+      tile.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        dragging = { fromSlot: slotIdx, tile, startX: e.clientX, startY: e.clientY };
+        tile.setPointerCapture(e.pointerId);
+        tile.classList.add("dragging");
+      });
+
+      tile.addEventListener("pointermove", (e) => {
+        if (!dragging || dragging.tile !== tile) return;
+        e.preventDefault();
+        const dx = e.clientX - dragging.startX;
+        const dy = e.clientY - dragging.startY;
+        tile.style.transform = `translate(${dx}px, ${dy}px)`;
+        const others = [...wrap.children].filter(t => t !== tile);
+        const hovered = others.find(o => {
+          const r = o.getBoundingClientRect();
+          return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        });
+        others.forEach(o => o.classList.toggle("drop-target", o === hovered));
+      });
+
+      const endDrag = (e) => {
+        if (!dragging || dragging.tile !== tile) return;
+        const from = dragging.fromSlot;
+        const others = [...wrap.children].filter(t => t !== tile);
+        const dropTarget = others.find(o => {
+          const r = o.getBoundingClientRect();
+          return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        });
+        const moved = Math.abs(e.clientX - dragging.startX) > 6 || Math.abs(e.clientY - dragging.startY) > 6;
+        dragging = null;
+        justDragged = moved;
+        tile.classList.remove("dragging");
+        tile.style.transform = "";
+        others.forEach(o => o.classList.remove("drop-target"));
+        if (moved && dropTarget) swap(from, Number(dropTarget.dataset.slot));
+      };
+      tile.addEventListener("pointerup", endDrag);
+      tile.addEventListener("pointercancel", endDrag);
+    };
+
+    renderTiles();
   },
 
   renderReadingQ(body, item) {
@@ -447,7 +536,12 @@ const App = {
   },
 
   /* ---------- 採点・結果 ---------- */
-  correctIndex(item) { return item.type === "p4" ? item.data.answer : item.data.answer; },
+  isCorrect(item, ans) {
+    if (item.type === "p3") {
+      return Array.isArray(ans) && ans[1] === item.data.order[1] && ans[3] === item.data.order[3];
+    }
+    return ans === item.data.answer;
+  },
 
   miniTier(pct) {
     if (pct >= 90) return { emoji: "🌟", label: "素晴らしい正答率です!", comment: "本番の英検4級でも十分合格圏に入る実力です。フル模擬試験にもぜひ挑戦してみましょう。" };
@@ -463,7 +557,7 @@ const App = {
     const secResults = this.exam.map(() => ({ correct: 0, total: 0 }));
     this.flat.forEach((f, i) => {
       secResults[f.secIdx].total++;
-      if (this.answers[i] === this.correctIndex(f.item)) secResults[f.secIdx].correct++;
+      if (this.isCorrect(f.item, this.answers[i])) secResults[f.secIdx].correct++;
     });
     const total = this.flat.length;
     const score = secResults.reduce((s, r) => s + r.correct, 0);
@@ -518,19 +612,32 @@ const App = {
     this.flat.forEach((f, i) => {
       const item = f.item;
       const yourIdx = this.answers[i];
-      const okIdx = this.correctIndex(item);
-      const ok = yourIdx === okIdx;
+      const ok = this.isCorrect(item, yourIdx);
 
       const div = document.createElement("div");
       div.className = "review-item";
 
-      let stemHtml = "", scriptHtml = "", choicesTxt = [], expl = "";
+      let stemHtml = "", scriptHtml = "", choicesTxt = null, expl = "";
+      const okIdx = item.data.answer;
       if (item.type === "p1" || item.type === "p2") {
         stemHtml = item.data.q; choicesTxt = item.data.choices; expl = item.data.expl;
       } else if (item.type === "p3") {
-        stemHtml = `${item.data.ja}\n${item.data.pieces.map((p, pi) => CIRC[pi] + p).join("  ")}`;
-        choicesTxt = item.data.combos.map(c => `${CIRC[c[0]]} − ${CIRC[c[1]]}`);
-        expl = item.data.expl;
+        const d = item.data;
+        const sentence = (order) => `${d.lead ? d.lead + " " : ""}${order.map(pi => d.pieces[pi]).join(" ")} ${d.tail}`;
+        stemHtml = d.ja;
+        expl = d.expl;
+        const answerHtml = `
+          <div><span class="ok-txt">正解:</span> ${sentence(d.order)}</div>
+          ${!ok ? `<div><span class="ng-txt">あなたの並べた文:</span> ${Array.isArray(yourIdx) ? sentence(yourIdx) : "(未回答)"}</div>` : ""}
+        `;
+        div.innerHTML = `
+          <div class="rv-head"><span class="rv-mark ${ok ? "ok" : "ng"}">${ok ? "○" : "×"}</span><span class="rv-qnum">問題 ${i + 1}(${this.exam[f.secIdx].label})</span></div>
+          <div class="rv-stem">${stemHtml}</div>
+          <div class="rv-answer">${answerHtml}</div>
+          <div class="rv-expl">${expl}</div>
+        `;
+        body.appendChild(div);
+        return;
       } else if (item.type === "p4") {
         stemHtml = `【${item.passage.title}】\n${item.data.q}`;
         choicesTxt = item.data.choices; expl = item.data.expl;
